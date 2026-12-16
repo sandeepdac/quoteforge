@@ -40,6 +40,18 @@ what drives it.
 - **Editable realisation allowances** (tool life, rigidity, one-off program, material
   condition, interrupted cut) and shop settings for rates, tool changes, idle floor and
   milling depth.
+- **Machinability check** — before a quote is trusted, the part is checked against the
+  machine it assumes: fit, driven tools for off-axis features, tool stations (where the
+  manufacturer's count is recorded), tolerance against the machine's best accuracy.
+- **CAM brief** — the plan as a hand-off to the programmer: machine and stock, operations in
+  order with tools and cutting and idle seconds, a tool-station check and the holes found,
+  as a CSV or a printable page. A planning sheet: no speeds, feeds or toolpaths.
+- **Bulk estimate** (`/estimate`) — drop several STEP solids and get one table of machine,
+  cycle time and price with the machinability verdict, exported as CSV. Each row is priced by
+  the same path as a single quote.
+- **Drawing callouts** — attach the drawing PDF to a solid and its thread callouts
+  (`2X M4 x 0.7 DEEP 8`, `G1/4`) are read from the PDF's text layer and offered as threads to
+  add, compared with the holes in the model. Scanned drawings have no text layer.
 
 ## Tech stack
 

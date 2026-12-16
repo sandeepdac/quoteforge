@@ -1,3 +1,4 @@
+import type { CalloutMatch } from './threadCallouts';
 import { StepParseResult, parseStepFile } from './stepParser';
 import { CadPdfMetadata } from './sampleCadFiles';
 import {
@@ -99,6 +100,13 @@ export interface ExtractedCadAnalysis {
   formedPart?: boolean;
   /** Advisory Design-for-Manufacturing findings from the measured geometry. */
   dfm?: DfmReport;
+  /**
+   * Thread callouts read from an attached PDF drawing, compared with the model's
+   * holes. Suggestions only: none is a thread until the quoter adds it.
+   */
+  drawingCallouts?: CalloutMatch[];
+  /** Name of the drawing the callouts came from. */
+  drawingFileName?: string;
   // --- CNC turning metrics ------------------------------------------------
   /** Turned (round bar) vs milled/prismatic. */
   partClass?: PartClass;
