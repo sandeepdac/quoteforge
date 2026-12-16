@@ -1,8 +1,9 @@
 import React from 'react';
-import { ShieldCheck, AlertTriangle, XCircle, CheckCircle2 } from 'lucide-react';
-import { MachinabilityReport, Severity } from '../../utils/machinability';
+import { ShieldCheck, AlertTriangle, XCircle, CheckCircle2, Info } from 'lucide-react';
+import { MachinabilityReport, Severity, FindingSeverity } from '../../utils/machinability';
 
-const ICON: Record<Severity, React.ReactNode> = {
+const ICON: Record<FindingSeverity, React.ReactNode> = {
+  info: <Info size={13} className="text-muted-foreground shrink-0 mt-0.5" />,
   ok: <CheckCircle2 size={13} className="text-emerald-600 shrink-0 mt-0.5" />,
   warn: <AlertTriangle size={13} className="text-amber-600 shrink-0 mt-0.5" />,
   fail: <XCircle size={13} className="text-red-600 shrink-0 mt-0.5" />,

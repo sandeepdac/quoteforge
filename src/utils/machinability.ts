@@ -18,9 +18,12 @@ import { checkToolStations } from './camBrief';
 
 export type Severity = 'ok' | 'warn' | 'fail';
 
+/** A finding is one of those, or just information that never changes the verdict. */
+export type FindingSeverity = Severity | 'info';
+
 export interface MachinabilityFinding {
   key: 'fit' | 'tooling' | 'stations' | 'tolerance' | 'review';
-  severity: Severity;
+  severity: FindingSeverity;
   title: string;
   detail: string;
 }
@@ -67,7 +70,7 @@ export function checkMachinability(input: {
     const st = checkToolStations(plan.tools, spec?.toolStations);
     if (st.ok === false) findings.push({ key: 'stations', severity: 'fail', title: 'Too many tools', detail: st.message });
     else if (st.ok === true) findings.push({ key: 'stations', severity: 'ok', title: 'Tools fit', detail: st.message });
-    else findings.push({ key: 'stations', severity: 'warn', title: 'Tool stations not checked', detail: st.message });
+    else findings.push({ key: 'stations', severity: 'info', title: 'Tool stations not checked', detail: st.message });
   }
 
   // 4. Tolerance against the best the machine holds.
@@ -96,7 +99,7 @@ export function checkMachinability(input: {
     });
   }
 
-  const verdict = findings.reduce<Severity>((v, f) => (RANK[f.severity] > RANK[v] ? f.severity : v), 'ok');
+  const verdict = findings.reduce<Severity>((v, f) => (f.severity !== 'info' && RANK[f.severity] > RANK[v] ? f.severity : v), 'ok');
   const alternatives = (rec.candidates ?? [])
     .filter((c) => c.capable && c.id !== rec.recommended)
     .map((c) => c.name);

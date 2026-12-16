@@ -34,10 +34,11 @@ describe('machinability check', () => {
     expect(r.findings.find((f) => f.key === 'stations')!.severity).toBe('fail');
   });
 
-  it('warns, not passes, when the station count is not recorded', () => {
+  it('reports, but does not pass or fail, when the station count is not recorded', () => {
     const id = Object.keys(MACHINE_CATALOG).find((k) => MACHINE_CATALOG[k as keyof typeof MACHINE_CATALOG].toolStations === undefined)!;
     const r = checkMachinability({ analysis: analysis({}, id), costs: plan(3) })!;
-    expect(r.findings.find((f) => f.key === 'stations')!.severity).toBe('warn');
+    expect(r.findings.find((f) => f.key === 'stations')!.severity).toBe('info');
+    expect(r.verdict).toBe('ok'); // not knowing a limit does not make the part a problem
   });
 
   it('grades tolerance against the machine accuracy', () => {

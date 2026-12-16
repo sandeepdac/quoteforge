@@ -10,7 +10,8 @@ import {
   BarChart3,
   Settings,
   ClipboardList,
-  Receipt
+  Receipt,
+  Table2
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import Logo from '../common/Logo';
@@ -19,6 +20,7 @@ import { BUILD_LABEL, BUILD_TITLE, BUILD_DIRTY } from '../../buildInfo';
 const navItems = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard },
   { name: 'All Quotes', path: '/quotes', icon: FileText },
+  { name: 'Bulk Estimate', path: '/estimate', icon: Table2 },
   { name: 'Jobs', path: '/jobs', icon: ClipboardList },
   { name: 'Invoices', path: '/invoices', icon: Receipt },
   { name: 'Parts Library', path: '/parts', icon: Package },

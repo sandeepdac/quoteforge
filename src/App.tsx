@@ -11,6 +11,7 @@ import { JobProvider } from './context/JobContext';
 import DashboardPage from './pages/DashboardPage';
 import QuotesListPage from './pages/QuotesListPage';
 import NewQuotePage from './pages/NewQuotePage';
+import BulkEstimatePage from './pages/BulkEstimatePage';
 import QuoteDetailPage from './pages/QuoteDetailPage';
 import PartsPage from './pages/PartsPage';
 import PartDetailPage from './pages/PartDetailPage';
@@ -37,6 +38,7 @@ export default function App() {
                   <Route path="/" element={<DashboardPage />} />
                   <Route path="/quotes" element={<QuotesListPage />} />
                   <Route path="/quotes/new" element={<NewQuotePage />} />
+                  <Route path="/estimate" element={<BulkEstimatePage />} />
                   <Route path="/quotes/:id" element={<QuoteDetailPage />} />
                   <Route path="/jobs" element={<JobsListPage />} />
                   <Route path="/jobs/:id" element={<JobDetailPage />} />
