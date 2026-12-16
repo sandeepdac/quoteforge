@@ -69,6 +69,20 @@ export interface CamBrief {
 /** A row in the tool list that is not a cutter, so it takes no station. */
 const NOT_A_TOOL = /^(bar stop|bar feed)/i;
 
+/**
+ * Does the job's tool list fit the machine's stations? Counts distinct cutters,
+ * not the bar stop. An unrecorded station count skips the check and says so.
+ */
+export function checkToolStations(tools: Array<{ name: string }>, available?: number): CamBriefStationCheck {
+  const needed = tools.filter((t) => !NOT_A_TOOL.test(t.name)).length;
+  if (available === undefined) {
+    return { needed, message: `${needed} tool${needed === 1 ? '' : 's'} needed. The station count for this machine is not recorded, so it was not checked.` };
+  }
+  return needed <= available
+    ? { needed, available, ok: true, message: `${needed} of ${available} tool stations used.` }
+    : { needed, available, ok: false, message: `${needed} tools needed but the machine holds ${available}. Split the job, reuse a tool, or choose another machine.` };
+}
+
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 export function buildCamBrief(input: {
@@ -98,14 +112,7 @@ export function buildCamBrief(input: {
   const rec = input.analysis?.machineRecommendation;
   const spec = rec ? MACHINE_CATALOG[rec.recommended] : undefined;
 
-  const cutters = plan.tools.filter((t) => !NOT_A_TOOL.test(t.name));
-  const needed = cutters.length;
-  const available = spec?.toolStations;
-  const stationCheck: CamBriefStationCheck = available === undefined
-    ? { needed, message: `${needed} tool${needed === 1 ? '' : 's'} needed. The station count for this machine is not recorded, so it was not checked.` }
-    : needed <= available
-      ? { needed, available, ok: true, message: `${needed} of ${available} tool stations used.` }
-      : { needed, available, ok: false, message: `${needed} tools needed but the machine holds ${available}. Split the job, reuse a tool, or choose another machine.` };
+  const stationCheck = checkToolStations(plan.tools, spec?.toolStations);
 
   const stockBits: string[] = [];
   if (rec?.barDiameterMm) stockBits.push(`${rec.prismaticBar ? 'bar, own section' : 'round bar'} ⌀${rec.barDiameterMm} mm`);
