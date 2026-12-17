@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildCamBrief, camBriefToCsv, camBriefToHtml } from './camBrief';
+import { buildCamBrief, camBriefToCsv, camBriefToHtml, camBriefOperationsToCsv } from './camBrief';
 import { MACHINE_CATALOG } from './machineSelection';
 import type { MachiningCosts } from '../types';
 
@@ -74,5 +74,54 @@ describe('CAM brief', () => {
   it('records no speed or feed anywhere on the brief', () => {
     const b = buildCamBrief({ costs: costs([{ name: 'T', ops: 1, seconds: 1 }]), analysis: analysis('nl-2000'), partName: 'P', materialName: 'M', quantity: 1 })!;
     expect(JSON.stringify(b)).not.toMatch(/rpm|feedrate|mm\/min/i);
+  });
+
+  const withThreads = () => buildCamBrief({
+    costs: costs([{ name: 'T', ops: 1, seconds: 1 }]),
+    analysis: {
+      machineRecommendation: { recommended: 'nl-2000', recommendedName: 'Mori', stockForm: 'bar' },
+      turningProfile: {
+        tightestToleranceMm: 0.05, surfaceFinishRaUm: 0.8, sealingFaceRaUm: 0.4,
+        threads: [{ callout: 'G1/4', pitchMm: 1.337, tapDrillMm: 11.8, depthMm: 14, count: 2 }, { callout: 'M4', pitchMm: 0.7, tapDrillMm: 3.3, depthMm: 8 }],
+      },
+    } as never,
+    partName: 'P', materialName: 'M', quantity: 1,
+  })!;
+
+  it('carries threads, tolerance and finish onto the brief', () => {
+    const b = withThreads();
+    expect(b.threads).toEqual([
+      { designation: 'G1/4', count: 2, depthMm: 14, pitchMm: 1.337, tapDrillMm: 11.8 },
+      { designation: 'M4', count: 1, depthMm: 8, pitchMm: 0.7, tapDrillMm: 3.3 },
+    ]);
+    expect(b.toleranceMm).toBe(0.05);
+    expect(b.finish).toEqual({ generalRaUm: 0.8, sealingFaceRaUm: 0.4 });
+  });
+
+  it('writes them into the CSV and the print page', () => {
+    const b = withThreads();
+    const csv = camBriefToCsv(b);
+    expect(csv).toContain('Tightest tolerance +/- mm,0.05');
+    expect(csv).toContain('Surface finish Ra um,0.8');
+    expect(csv).toContain('Thread,Count,Depth mm,Pitch mm,Tap drill mm');
+    expect(csv).toContain('G1/4,2,14,1.337,11.8');
+    const html = camBriefToHtml(b);
+    expect(html).toContain('<h2>Threads</h2>');
+    expect(html).toContain('Tightest tolerance ±0.05 mm');
+  });
+
+  it('leaves the thread block out when the part has none', () => {
+    const b = buildCamBrief({ costs: costs([{ name: 'T', ops: 1, seconds: 1 }]), analysis: analysis('nl-2000'), partName: 'P', materialName: 'M', quantity: 1 })!;
+    expect(b.threads).toEqual([]);
+    expect(camBriefToCsv(b)).not.toContain('Thread,Count');
+  });
+
+  it('flat operations file is one header and one row per operation, no preamble', () => {
+    const b = buildCamBrief({ costs: costs([{ name: 'T', ops: 1, seconds: 1 }]), analysis: analysis('nl-2000'), partName: 'P', materialName: 'M', quantity: 1 })!;
+    const lines = camBriefOperationsToCsv(b).split('\r\n');
+    expect(lines[0]).toBe('Setup,Seq,Operation,Tool,Cutting s,Idle s,Total s');
+    expect(lines).toHaveLength(1 + 3);
+    expect(lines[2]).toContain('Roughing,3mm flat,45,15,60');
+    expect(camBriefOperationsToCsv(b)).toContain("'=EVIL()"); // formula cells defused here too
   });
 });

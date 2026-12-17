@@ -51,6 +51,15 @@ export interface CamBriefStationCheck {
   message: string;
 }
 
+export interface CamBriefThread {
+  /** As the drawing writes it: M6, M0.9x0.225, G1/4. */
+  designation: string;
+  count: number;
+  depthMm: number;
+  pitchMm: number;
+  tapDrillMm: number;
+}
+
 export interface CamBrief {
   partName: string;
   material: string;
@@ -61,6 +70,12 @@ export interface CamBrief {
   tools: CamBriefTool[];
   stationCheck: CamBriefStationCheck;
   holes: Array<{ diameterMm: number; count: number }>;
+  /** Threads on the part: detected, added by hand, or read from the drawing. */
+  threads: CamBriefThread[];
+  /** Tightest tolerance asked for, ± mm. */
+  toleranceMm?: number;
+  /** Surface finish the lathe has to leave, Ra in micrometres. */
+  finish?: { generalRaUm?: number; sealingFaceRaUm?: number };
   notes: string[];
   totalCuttingSec: number;
   totalIdleSec: number;
@@ -119,6 +134,15 @@ export function buildCamBrief(input: {
   else if (rec?.stockForm) stockBits.push(String(rec.stockForm));
   if (input.costs?.stockVolumeCm3) stockBits.push(`${input.costs.stockVolumeCm3.toFixed(1)} cm³ stock`);
 
+  const profile = input.analysis?.turningProfile ?? input.analysis?.milledProfile;
+  const threads: CamBriefThread[] = ((profile?.threads ?? []) as Array<{ callout: string; count?: number; depthMm: number; pitchMm: number; tapDrillMm: number }>)
+    .map((t) => ({ designation: t.callout, count: t.count ?? 1, depthMm: r1(t.depthMm), pitchMm: t.pitchMm, tapDrillMm: t.tapDrillMm }));
+  const toleranceMm = profile?.tightestToleranceMm;
+  const tp = input.analysis?.turningProfile;
+  const finish = tp && (tp.surfaceFinishRaUm || tp.sealingFaceRaUm)
+    ? { generalRaUm: tp.surfaceFinishRaUm, sealingFaceRaUm: tp.sealingFaceRaUm }
+    : undefined;
+
   const notes: string[] = [];
   if (rec?.secondOpNote) notes.push(rec.secondOpNote);
   for (const w of plan.toolingWarnings ?? []) notes.push(w);
@@ -135,6 +159,7 @@ export function buildCamBrief(input: {
     setups,
     tools: plan.tools.map((t) => ({ name: t.name, ops: t.ops, seconds: r1(t.seconds) })),
     stationCheck,
+    threads, toleranceMm, finish,
     holes: (input.analysis?.holeDetails ?? []).filter((h) => h.count > 0).map((h) => ({ diameterMm: h.diameterMm, count: h.count })),
     notes,
     totalCuttingSec: r1(ops.reduce((a, o) => a + o.cuttingSec, 0)),
@@ -161,6 +186,9 @@ export function camBriefToCsv(b: CamBrief): string {
   if (b.machine) lines.push(row('Machine', b.machine.name));
   if (b.stock) lines.push(row('Stock', b.stock));
   lines.push(row('Tool stations', b.stationCheck.message));
+  if (b.toleranceMm !== undefined) lines.push(row('Tightest tolerance +/- mm', b.toleranceMm));
+  if (b.finish?.generalRaUm) lines.push(row('Surface finish Ra um', b.finish.generalRaUm));
+  if (b.finish?.sealingFaceRaUm) lines.push(row('Sealing face Ra um', b.finish.sealingFaceRaUm));
   lines.push('');
   lines.push(row('Seq', 'Setup', 'Operation', 'Tool', 'Cutting s', 'Idle s', 'Driver'));
   for (const s of b.setups) for (const o of s.operations) lines.push(row(o.seq, s.name, o.name, o.tool, o.cuttingSec, o.idleSec, o.driver));
@@ -168,6 +196,11 @@ export function camBriefToCsv(b: CamBrief): string {
   lines.push('');
   lines.push(row('Tool', 'Operations', 'Seconds'));
   for (const t of b.tools) lines.push(row(t.name, t.ops, t.seconds));
+  if (b.threads.length) {
+    lines.push('');
+    lines.push(row('Thread', 'Count', 'Depth mm', 'Pitch mm', 'Tap drill mm'));
+    for (const t of b.threads) lines.push(row(t.designation, t.count, t.depthMm, t.pitchMm, t.tapDrillMm));
+  }
   if (b.holes.length) {
     lines.push('');
     lines.push(row('Hole diameter mm', 'Count'));
@@ -175,6 +208,18 @@ export function camBriefToCsv(b: CamBrief): string {
   }
   lines.push('');
   for (const n of b.notes) lines.push(row('Note', n));
+  return lines.join('\r\n');
+}
+
+/**
+ * One row per operation and nothing else, the shape of a cycle sheet: it pastes
+ * straight into a spreadsheet with no header block to strip.
+ */
+export function camBriefOperationsToCsv(b: CamBrief): string {
+  const lines = [row('Setup', 'Seq', 'Operation', 'Tool', 'Cutting s', 'Idle s', 'Total s')];
+  for (const s of b.setups) {
+    for (const o of s.operations) lines.push(row(s.name, o.seq, o.name, o.tool, o.cuttingSec, o.idleSec, r1(o.cuttingSec + o.idleSec)));
+  }
   return lines.join('\r\n');
 }
 
@@ -197,9 +242,11 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid #bbb;padding:4p
 <table class="meta"><tr><td>Material</td><td>${esc(b.material)}</td><td>Quantity</td><td>${esc(b.quantity)}</td></tr>
 <tr><td>Machine</td><td>${esc(b.machine?.name ?? '')}</td><td>Stock</td><td>${esc(b.stock ?? '')}</td></tr></table>
 <p class="${b.stationCheck.ok === false ? 'warn' : ''}">${esc(b.stationCheck.message)}</p>
+${b.toleranceMm !== undefined || b.finish ? `<p>${b.toleranceMm !== undefined ? `Tightest tolerance ±${esc(b.toleranceMm)} mm. ` : ''}${b.finish?.generalRaUm ? `Surface finish Ra ${esc(b.finish.generalRaUm)} µm. ` : ''}${b.finish?.sealingFaceRaUm ? `Sealing face Ra ${esc(b.finish.sealingFaceRaUm)} µm.` : ''}</p>` : ''}
 <h2>Operations</h2><table><tr><th>#</th><th>Operation</th><th>Tool</th><th>Cutting s</th><th>Idle s</th><th>Driver</th></tr>${opRows}
 <tr><td colspan="3"><b>Total</b></td><td class="n"><b>${b.totalCuttingSec}</b></td><td class="n"><b>${b.totalIdleSec}</b></td><td></td></tr></table>
 <h2>Tools</h2><table><tr><th>Tool</th><th>Operations</th><th>Seconds</th></tr>${toolRows}</table>
+${b.threads.length ? `<h2>Threads</h2><table><tr><th>Thread</th><th>Count</th><th>Depth mm</th><th>Pitch mm</th><th>Tap drill mm</th></tr>${b.threads.map((t) => `<tr><td>${esc(t.designation)}</td><td class="n">${t.count}</td><td class="n">${t.depthMm}</td><td class="n">${t.pitchMm}</td><td class="n">${t.tapDrillMm}</td></tr>`).join('')}</table>` : ''}
 ${b.holes.length ? `<h2>Holes</h2><table><tr><th>Diameter mm</th><th>Count</th></tr>${holeRows}</table>` : ''}
 <h2>Notes</h2>${b.notes.map((n) => `<p class="note">${esc(n)}</p>`).join('')}
 </body></html>`;

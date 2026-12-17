@@ -1,6 +1,6 @@
 import React from 'react';
 import { ClipboardList, Download, Printer, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { CamBrief, camBriefToCsv, camBriefToHtml } from '../../utils/camBrief';
+import { CamBrief, camBriefToCsv, camBriefToHtml, camBriefOperationsToCsv } from '../../utils/camBrief';
 
 interface Props {
   brief: CamBrief;
@@ -14,15 +14,17 @@ const fileSafe = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 60)
  * a CSV to open or a page to print. No toolpaths and no speeds or feeds.
  */
 export default function CamBriefPanel({ brief }: Props) {
-  const download = () => {
-    const blob = new Blob([camBriefToCsv(brief)], { type: 'text/csv;charset=utf-8' });
+  const save = (csv: string, name: string) => {
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `cam-brief-${fileSafe(brief.partName)}.csv`;
+    a.download = name;
     a.click();
     URL.revokeObjectURL(url);
   };
+  const download = () => save(camBriefToCsv(brief), `cam-brief-${fileSafe(brief.partName)}.csv`);
+  const downloadOps = () => save(camBriefOperationsToCsv(brief), `operations-${fileSafe(brief.partName)}.csv`);
   const print = () => {
     const w = window.open('', '_blank');
     if (!w) return;
@@ -45,6 +47,9 @@ export default function CamBriefPanel({ brief }: Props) {
         <div className="flex items-center gap-2">
           <button onClick={download} className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md border border-border hover:bg-accent/40">
             <Download size={13} /> CSV
+          </button>
+          <button onClick={downloadOps} title="One row per operation, laid out like a cycle sheet" className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md border border-border hover:bg-accent/40">
+            <Download size={13} /> Operations
           </button>
           <button onClick={print} className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md border border-border hover:bg-accent/40">
             <Printer size={13} /> Print
@@ -80,6 +85,13 @@ export default function CamBriefPanel({ brief }: Props) {
             </div>
           ))}
         </div>
+
+        {brief.threads.length > 0 && (
+          <p className="text-[11px] text-muted-foreground">
+            <span className="font-semibold text-foreground">Threads:</span>{' '}
+            {brief.threads.map((t) => `${t.count} × ${t.designation} (${t.depthMm} mm deep)`).join(', ')}
+          </p>
+        )}
 
         {brief.holes.length > 0 && (
           <p className="text-[11px] text-muted-foreground">
