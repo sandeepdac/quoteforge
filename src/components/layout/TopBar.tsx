@@ -17,6 +17,8 @@ function useBreadcrumb(): { section: string; page: string } {
       if (second === 'new') return { section: 'Quotations', page: 'New Quote' };
       if (second) return { section: 'Quotations', page: 'Detail' };
       return { section: 'Quotations', page: 'All' };
+    case 'estimate':
+      return { section: 'Quotations', page: 'Bulk Estimate' };
     case 'parts':
       return { section: 'Parts Library', page: second ? 'Detail' : 'All' };
     case 'materials':

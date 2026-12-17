@@ -17,6 +17,8 @@ import { solidFormatFor } from '../../utils/occtLoader';
 import { useQuotes } from '../../context/QuoteContext';
 import { useSettings } from '../../context/SettingsContext';
 import { materialFamilyFor } from '../../utils/materials';
+import { extractPdfText } from '../../utils/pdfText';
+import { parseThreadCallouts, matchCalloutsToHoles } from '../../utils/threadCallouts';
 import { useMoney } from '../../utils/useMoney';
 
 /** Reads a file blob as a base64 string (without the data: prefix) for AI extraction. */
@@ -105,6 +107,37 @@ export default function StepUpload({ onContinue, onDataChange, data }: StepUploa
       'image/jpeg': ['.jpg', '.jpeg']
     },
     multiple: false
+  } as any);
+
+  // An optional drawing PDF alongside a 3D solid, read only for its thread
+  // callouts: the solid carries a tapped hole as a plain cylinder, so the thread
+  // is a drawing callout and nothing in the model names it.
+  const [drawingNote, setDrawingNote] = useState<string | null>(null);
+  const attachDrawing = async (file: File) => {
+    if (!analysisResult) return;
+    setDrawingNote('Reading the drawing…');
+    try {
+      const text = await extractPdfText(await file.arrayBuffer());
+      if (!text.trim()) {
+        setDrawingNote('No text in this PDF (a scan?). Add threads by hand on the next step.');
+        return;
+      }
+      const matches = matchCalloutsToHoles(parseThreadCallouts(text), analysisResult.holeDetails ?? []);
+      const next = { ...analysisResult, drawingCallouts: matches, drawingFileName: file.name };
+      setAnalysisResult(next);
+      onDataChange({ cadAnalysis: next });
+      setDrawingNote(matches.length
+        ? `${matches.length} thread callout${matches.length === 1 ? '' : 's'} found. Review them on the next step.`
+        : 'No thread callouts found in the drawing text.');
+    } catch (e) {
+      console.error('Drawing read error:', e);
+      setDrawingNote('Could not read this PDF.');
+    }
+  };
+  const drawingDrop = useDropzone({
+    onDrop: (files: File[]) => { if (files[0]) void attachDrawing(files[0]); },
+    accept: { 'application/pdf': ['.pdf'] },
+    multiple: false,
   } as any);
 
   const handleProceed = () => {
@@ -212,6 +245,19 @@ export default function StepUpload({ onContinue, onDataChange, data }: StepUploa
         )}
       </div>
 
+      {/* Drawing alongside a solid: read for thread callouts only. */}
+      {analysisResult && analysisResult.measurementSource === 'solid' && (
+        <div
+          {...drawingDrop.getRootProps()}
+          className="border border-dashed border-border rounded-xl p-3 text-center cursor-pointer hover:border-primary/50 bg-card/60"
+          data-testid="attach-drawing"
+        >
+          <input {...drawingDrop.getInputProps()} data-testid="attach-drawing-input" />
+          <p className="text-xs font-medium text-foreground">Attach the drawing (PDF), optional</p>
+          <p className="text-[11px] text-muted-foreground">Read for thread callouts such as 2X M4. A solid cannot name a thread; the drawing does.</p>
+          {drawingNote && <p className="text-[11px] mt-1.5 text-foreground" data-testid="drawing-note">{drawingNote}</p>}
+        </div>
+      )}
 
       {/* Continue button if file loaded */}
       {analysisResult && (

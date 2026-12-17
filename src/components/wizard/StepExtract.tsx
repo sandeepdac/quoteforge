@@ -1,3 +1,4 @@
+import { calloutToThread, type CalloutMatch } from '../../utils/threadCallouts';
 import React, { useState, useEffect } from 'react';
 import { 
   Loader2, 
@@ -603,6 +604,50 @@ export default function StepExtract({ cadAnalysis, materialId, onContinue, onBac
                   >Remove</button>
                 </div>
               ))}
+              {(cadAnalysis?.drawingCallouts?.length ?? 0) > 0 && (
+                <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-2" data-testid="drawing-callouts">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold text-foreground">
+                      Read from {cadAnalysis?.drawingFileName ?? 'the drawing'}
+                    </p>
+                    <button
+                      onClick={() => {
+                        const add = (cadAnalysis!.drawingCallouts as CalloutMatch[])
+                          .filter((c) => c.supported && c.matchesModel && !threads.some((t) => t.callout === c.designation))
+                          .map(calloutToThread).filter((t): t is ThreadSpec => !!t);
+                        if (add.length) setThreads([...threads, ...add]);
+                      }}
+                      className="text-[10px] font-semibold px-2 py-1 rounded-md border border-border hover:bg-accent"
+                    >Add all that match the model</button>
+                  </div>
+                  {(cadAnalysis!.drawingCallouts as CalloutMatch[]).map((c, i) => {
+                    // Covered by any thread of the same size already listed, detected or added:
+                    // the count is for the quoter to adjust, never a second copy.
+                    const added = threads.some((t) => t.callout === c.designation);
+                    return (
+                      <div key={i} className="flex items-start gap-2 text-[11px]">
+                        <span className="font-mono font-semibold text-foreground shrink-0">{c.text}</span>
+                        <span className="flex-1 text-muted-foreground">
+                          {!c.supported
+                            ? c.reason
+                            : c.matchesModel
+                              ? `The model has ${c.holesAtTapDrill} hole${c.holesAtTapDrill === 1 ? '' : 's'} at this tap-drill size.`
+                              : 'No hole at this tap-drill size in the model. Check it against the drawing.'}
+                          {c.supported && c.depthMm === undefined ? ' Depth not given: 2 x diameter assumed.' : ''}
+                        </span>
+                        {c.supported && (
+                          <button
+                            disabled={added}
+                            onClick={() => { const t = calloutToThread(c); if (t) setThreads([...threads, t]); }}
+                            className="shrink-0 text-[10px] font-semibold px-2 py-1 rounded-md border border-border hover:bg-accent disabled:opacity-50"
+                          >{added ? 'In the list' : 'Add'}</button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <p className="text-[10px] text-muted-foreground">A drawing repeats a callout across views, so check each count before adding.</p>
+                </div>
+              )}
               <button
                 onClick={() => {
                   const t = threadFromCallout('M3', 0, 1);

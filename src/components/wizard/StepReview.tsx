@@ -24,6 +24,10 @@ import { generateTurningToolpath } from '../../utils/toolpath';
 import ToolpathPreview from '../cad/ToolpathPreview';
 import MachiningCostTable from '../quote/MachiningCostTable';
 import MilledOperationStrategy from '../quote/MilledOperationStrategy';
+import CamBriefPanel from '../quote/CamBriefPanel';
+import MachinabilityPanel from '../quote/MachinabilityPanel';
+import { checkMachinability } from '../../utils/machinability';
+import { buildCamBrief } from '../../utils/camBrief';
 import { ExtractedCadAnalysis } from '../../utils/cadAnalyzer';
 import { CostLineItem, MachiningCosts, PartFeatures } from '../../types';
 import { MACHINE_CATALOG } from '../../utils/machineSelection';
@@ -100,6 +104,11 @@ export default function StepReview({ data, cadAnalysis, partImage, quoteNumber, 
   const unitPrice = costs.subtotal + costs.overhead + costs.marginAmount;
   const grandTotal = (unitPrice * data.config.quantity) + costs.rushPremium;
   const mc = isMachining ? (costs as MachiningCosts) : null;
+  const machinability = useMemo(() => checkMachinability({ analysis: cadAnalysis, costs: mc }), [cadAnalysis, mc]);
+  const camBrief = useMemo(
+    () => buildCamBrief({ costs: mc, analysis: cadAnalysis, partName: data.partName || 'Custom Machined Part', materialName: material.name, quantity: data.config.quantity }),
+    [mc, cadAnalysis, data.partName, material.name, data.config.quantity],
+  );
 
   // Reference turning toolpath (preview + downloadable G-code) for turned parts.
   const toolpath = useMemo(() => {
@@ -387,6 +396,10 @@ export default function StepReview({ data, cadAnalysis, partImage, quoteNumber, 
               removedVolumeCm3={mc.removedVolumeCm3}
             />
           )}
+
+          {machinability && <MachinabilityPanel report={machinability} />}
+
+          {camBrief && <CamBriefPanel brief={camBrief} />}
 
           {toolpath && (
             <ToolpathPreview

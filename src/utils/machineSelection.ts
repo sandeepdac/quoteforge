@@ -75,6 +75,12 @@ export interface MachineSpec {
   maxChuckDiaMm?: number;
   /** Longest component the machine can turn. */
   maxTurnLengthMm?: number;
+  /**
+   * Tool stations the machine holds, for the CAM brief's "does this job fit" check.
+   * Only set where the manufacturer's specification states it; an unset value means
+   * the check is skipped, never that the machine holds none.
+   */
+  toolStations?: number;
   /** Milling work envelope (mm). */
   envelopeMm?: { x: number; y: number; z: number };
   /** Best achievable tolerance (mm) — gates precision work. */
@@ -174,6 +180,7 @@ export const MACHINE_CATALOG: Record<MachineId, MachineSpec> = {
   'ntx-1000': spec({
     id: 'ntx-1000', name: 'DMG Mori NTX 1000 (5-axis Mill-Turn)', kind: 'turn-mill',
     liveTooling: true, axes: 5, maxBarDiaMm: 65, maxChuckDiaMm: 125, maxTurnLengthMm: 200,
+    toolStations: 48, // SOURCED: NTX1000/SZ specification, 38 in the magazine plus 10 on turret 2
     setupCharacterMin: 900, // OBSERVED 600 and 1200, mean 900 - the 2x spread is unmodelled
     accuracyMm: 0.01, rapidTraverseMmPerMin: 40000, // SOURCED: DMG Mori NTX 1000, X/Y/Z 40/40/50 m/min - the slowest axis
     hourlyRate: 135,
@@ -183,6 +190,7 @@ export const MACHINE_CATALOG: Record<MachineId, MachineSpec> = {
   'nl-2000': spec({
     id: 'nl-2000', name: 'Mori NL 2000 Mill-Turn', kind: 'turn-mill',
     liveTooling: true, axes: 4, maxBarDiaMm: 65, maxChuckDiaMm: 430, maxTurnLengthMm: 450,
+    toolStations: 12, // SOURCED: Mori NL2000 specification, 12 turret stations standard (10, 16 or 20 optional)
     setupCharacterMin: 210, // OBSERVED 180 and 240 (031169, 035838)
     accuracyMm: 0.01, rapidTraverseMmPerMin: 30000, // assumed: large-capacity turning centre of this class
     hourlyRate: 88,
